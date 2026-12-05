@@ -38,7 +38,6 @@ chown 0:0 "$state_dir" || exit 1
 chmod 700 "$state_dir" || exit 1
 
 if [ -f /opt/sysmon/config.xml ]; then
-    rm -f "$config_backup" || exit 1
     umask 077
     temporary_file=$(mktemp "$state_dir/config.xml.XXXXXX") || exit 1
     if ! cp /opt/sysmon/config.xml "$temporary_file"; then
