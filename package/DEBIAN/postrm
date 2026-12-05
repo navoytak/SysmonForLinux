@@ -2,3 +2,9 @@
 
 if [ -d /opt/sysmon ]; then rm -rf /opt/sysmon; fi
 
+if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
+    if [ ! -L /var/lib/sysmonforlinux ]; then
+        rm -f /var/lib/sysmonforlinux/config.xml || exit 1
+    fi
+fi
+

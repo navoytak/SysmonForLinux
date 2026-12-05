@@ -1,6 +1,15 @@
 #!/bin/sh
 
-if [ -f "/tmp/sysmon_config.xml" ]; then
-    /bin/sysmon -i /tmp/sysmon_config.xml
-    rm -rf /tmp/sysmon_config.xml
+state_dir="/var/lib/sysmonforlinux"
+config_backup="$state_dir/config.xml"
+
+if [ -f "$config_backup" ]; then
+    if /bin/sysmon -i "$config_backup"; then
+        rm -f "$config_backup" || exit 1
+    else
+        status=$?
+        exit "$status"
+    fi
 fi
+
+exit 0
