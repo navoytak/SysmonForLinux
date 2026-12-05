@@ -24,8 +24,29 @@ rm -rf $RPM_BUILD_ROOT
 /usr/share/man/man8/sysmon.8.gz
 
 %pre
+state_dir=/var/lib/sysmonforlinux
+config_backup=$state_dir/config.xml
+
+umask 077
+if ! mkdir -m 700 "$state_dir" 2>/dev/null; then
+    if [ -L "$state_dir" ] || [ ! -d "$state_dir" ]; then
+        echo "Refusing to use symlinked or invalid Sysmon state directory: $state_dir" >&2
+        exit 1
+    fi
+    chown 0:0 "$state_dir" || exit 1
+    chmod 700 "$state_dir" || exit 1
+fi
+
 if [ -f /opt/sysmon/config.xml ]; then
-    cp /opt/sysmon/config.xml /tmp/sysmon_config.xml
+    temporary_file=$(mktemp "$state_dir/config.xml.XXXXXX") || exit 1
+    if ! cp /opt/sysmon/config.xml "$temporary_file"; then
+        rm -f "$temporary_file"
+        exit 1
+    fi
+    if ! mv -f "$temporary_file" "$config_backup"; then
+        rm -f "$temporary_file"
+        exit 1
+    fi
 fi
 
 %post
@@ -34,13 +55,28 @@ if [ -d /opt/sysmon ]; then
 fi
 
 %posttrans
-if [ -f /tmp/sysmon_config.xml ]; then
-    /bin/sysmon -i /tmp/sysmon_config.xml
-    rm -rf /tmp/sysmon_config.xml
+state_dir=/var/lib/sysmonforlinux
+config_backup=$state_dir/config.xml
+
+if [ -f "$config_backup" ]; then
+    if /bin/sysmon -i "$config_backup"; then
+        rm -f "$config_backup" || exit 1
+    else
+        status=$?
+        exit "$status"
+    fi
 fi
+
+exit 0
 
 %preun
 sysmon -u
 
 %postun
+state_dir=/var/lib/sysmonforlinux
 if [ -d /opt/sysmon ]; then rm -rf /opt/sysmon; fi
+if [ "$1" = 0 ]; then
+    if [ ! -L "$state_dir" ]; then
+        rm -f "$state_dir/config.xml" || exit 1
+    fi
+fi

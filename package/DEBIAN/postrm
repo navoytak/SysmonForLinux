@@ -1,4 +1,12 @@
 #!/bin/sh
 
+state_dir="/var/lib/sysmonforlinux"
+
 if [ -d /opt/sysmon ]; then rm -rf /opt/sysmon; fi
+
+if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
+    if [ ! -L "$state_dir" ]; then
+        rm -f "$state_dir/config.xml" || exit 1
+    fi
+fi
 
