@@ -27,18 +27,17 @@ rm -rf $RPM_BUILD_ROOT
 state_dir=/var/lib/sysmonforlinux
 config_backup=$state_dir/config.xml
 
-if [ -L "$state_dir" ]; then
-    echo "Refusing to use symlinked Sysmon state directory: $state_dir" >&2
-    exit 1
+umask 077
+if ! mkdir -m 700 "$state_dir" 2>/dev/null; then
+    if [ -L "$state_dir" ] || [ ! -d "$state_dir" ]; then
+        echo "Refusing to use symlinked or invalid Sysmon state directory: $state_dir" >&2
+        exit 1
+    fi
+    chown 0:0 "$state_dir" || exit 1
+    chmod 700 "$state_dir" || exit 1
 fi
-if [ ! -d "$state_dir" ]; then
-    mkdir -m 700 "$state_dir" || exit 1
-fi
-chown 0:0 "$state_dir" || exit 1
-chmod 700 "$state_dir" || exit 1
 
 if [ -f /opt/sysmon/config.xml ]; then
-    umask 077
     temporary_file=$(mktemp "$state_dir/config.xml.XXXXXX") || exit 1
     if ! cp /opt/sysmon/config.xml "$temporary_file"; then
         rm -f "$temporary_file"
@@ -74,9 +73,10 @@ exit 0
 sysmon -u
 
 %postun
+state_dir=/var/lib/sysmonforlinux
 if [ -d /opt/sysmon ]; then rm -rf /opt/sysmon; fi
 if [ "$1" = 0 ]; then
-    if [ ! -L /var/lib/sysmonforlinux ]; then
-        rm -f /var/lib/sysmonforlinux/config.xml || exit 1
+    if [ ! -L "$state_dir" ]; then
+        rm -f "$state_dir/config.xml" || exit 1
     fi
 fi
